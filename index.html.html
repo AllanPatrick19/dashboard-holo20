@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — HOLO 20 | Leads Frio</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+
+  .header {
+    background: linear-gradient(135deg, #1a1d2e 0%, #16213e 100%);
+    border-bottom: 1px solid #2d3748;
+    padding: 24px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .header h1 { font-size: 20px; font-weight: 700; color: #fff; }
+  .header p { font-size: 13px; color: #718096; margin-top: 4px; }
+  .meta-badge {
+    background: #1e3a5f;
+    border: 1px solid #2b6cb0;
+    border-radius: 8px;
+    padding: 10px 18px;
+    text-align: right;
+  }
+  .meta-badge span { display: block; font-size: 11px; color: #90cdf4; }
+  .meta-badge strong { font-size: 20px; color: #63b3ed; }
+
+  .container { padding: 24px 32px; max-width: 1400px; margin: 0 auto; }
+
+  /* KPI Cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: #1a1d2e;
+    border: 1px solid #2d3748;
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .kpi-card .label { font-size: 11px; color: #718096; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+  .kpi-card .value { font-size: 26px; font-weight: 700; color: #fff; }
+  .kpi-card .sub { font-size: 12px; color: #718096; margin-top: 4px; }
+  .kpi-card.good .value { color: #68d391; }
+  .kpi-card.warn .value { color: #f6ad55; }
+  .kpi-card.bad .value { color: #fc8181; }
+
+  /* Section title */
+  .section-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #a0aec0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #2d3748;
+  }
+
+  /* Decision summary */
+  .decision-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .decision-card {
+    border-radius: 12px;
+    padding: 20px;
+    border: 1px solid;
+  }
+  .decision-card.escalar { background: #0d2b1e; border-color: #276749; }
+  .decision-card.manter { background: #2d2006; border-color: #744210; }
+  .decision-card.pausar { background: #2d1515; border-color: #742a2a; }
+  .decision-card .dec-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .decision-card .dec-icon { font-size: 22px; }
+  .decision-card .dec-title { font-size: 16px; font-weight: 700; }
+  .decision-card.escalar .dec-title { color: #68d391; }
+  .decision-card.manter .dec-title { color: #f6ad55; }
+  .decision-card.pausar .dec-title { color: #fc8181; }
+  .decision-card .dec-count { font-size: 40px; font-weight: 800; margin-bottom: 6px; }
+  .decision-card.escalar .dec-count { color: #68d391; }
+  .decision-card.manter .dec-count { color: #f6ad55; }
+  .decision-card.pausar .dec-count { color: #fc8181; }
+  .decision-card .dec-sub { font-size: 12px; color: #718096; }
+
+  /* Charts row */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .chart-card {
+    background: #1a1d2e;
+    border: 1px solid #2d3748;
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .chart-card canvas { max-height: 280px; }
+
+  /* Scatter full width */
+  .chart-card.full {
+    grid-column: 1 / -1;
+  }
+  .chart-card canvas.scatter { max-height: 340px; }
+
+  /* Table */
+  .table-card {
+    background: #1a1d2e;
+    border: 1px solid #2d3748;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .table-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid #2d3748;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .filter-btns { display: flex; gap: 8px; }
+  .filter-btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid #2d3748;
+    background: #0f1117;
+    color: #a0aec0;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .filter-btn.active-escalar { background: #276749; border-color: #68d391; color: #68d391; }
+  .filter-btn.active-manter { background: #744210; border-color: #f6ad55; color: #f6ad55; }
+  .filter-btn.active-pausar { background: #742a2a; border-color: #fc8181; color: #fc8181; }
+  .filter-btn.active-all { background: #2d3748; border-color: #718096; color: #e2e8f0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: #718096;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    background: #161926;
+    border-bottom: 1px solid #2d3748;
+    white-space: nowrap;
+  }
+  tbody tr { border-bottom: 1px solid #1e2433; transition: background 0.15s; }
+  tbody tr:hover { background: #1e2433; }
+  tbody td { padding: 11px 16px; color: #cbd5e0; }
+  .criativo-name { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: #e2e8f0; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge-escalar { background: #0d2b1e; color: #68d391; border: 1px solid #276749; }
+  .badge-manter { background: #2d2006; color: #f6ad55; border: 1px solid #744210; }
+  .badge-pausar { background: #2d1515; color: #fc8181; border: 1px solid #742a2a; }
+  .badge-inconclusivo { background: #1a1d2e; color: #718096; border: 1px solid #4a5568; }
+
+  .cpl-good { color: #68d391; font-weight: 600; }
+  .cpl-warn { color: #f6ad55; font-weight: 600; }
+  .cpl-bad { color: #fc8181; font-weight: 600; }
+  .quality-high { color: #68d391; font-weight: 600; }
+  .quality-mid { color: #f6ad55; }
+  .quality-low { color: #fc8181; }
+
+  .bar-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .bar-bg {
+    flex: 1;
+    height: 6px;
+    background: #2d3748;
+    border-radius: 3px;
+    overflow: hidden;
+    min-width: 60px;
+  }
+  .bar-fill { height: 100%; border-radius: 3px; }
+
+  .motivo { font-size: 11px; color: #718096; max-width: 200px; }
+  .tag-alerta { color: #fc8181; font-size: 11px; }
+
+  .footer {
+    text-align: center;
+    padding: 20px;
+    font-size: 12px;
+    color: #4a5568;
+    border-top: 1px solid #1e2433;
+  }
+
+  .highlight-box {
+    background: linear-gradient(135deg, #0d2b1e, #0a1f28);
+    border: 1px solid #276749;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+  .highlight-box h3 { color: #68d391; font-size: 14px; margin-bottom: 14px; }
+  .highlight-items { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .highlight-item { background: #0f1117; border-radius: 8px; padding: 14px; border: 1px solid #1a3a2e; }
+  .highlight-item .hi-rank { font-size: 10px; color: #4a5568; margin-bottom: 4px; }
+  .highlight-item .hi-name { font-size: 12px; color: #e2e8f0; font-weight: 600; margin-bottom: 10px; line-height: 1.4; min-height: 32px; }
+  .highlight-item .hi-metrics { display: flex; flex-direction: column; gap: 4px; }
+  .highlight-item .hi-metric { display: flex; justify-content: space-between; font-size: 11px; }
+  .highlight-item .hi-metric span:first-child { color: #718096; }
+  .highlight-item .hi-metric strong { color: #68d391; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>📊 Dashboard de Performance — HOLO 20</h1>
+    <p>Campanha de Captação de Leads | Público Frio | Data: 09/04/2026</p>
+  </div>
+  <div class="meta-badge">
+    <span>Meta CPL</span>
+    <strong>R$ 8,33</strong>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card good">
+      <div class="label">Investimento Total</div>
+      <div class="value">R$ 127.7K</div>
+      <div class="sub">2 campanhas ativas</div>
+    </div>
+    <div class="kpi-card good">
+      <div class="label">Total de Leads</div>
+      <div class="value">21.725</div>
+      <div class="sub">Público frio</div>
+    </div>
+    <div class="kpi-card good">
+      <div class="label">CPL Geral</div>
+      <div class="value">R$ 5,88</div>
+      <div class="sub">Meta: R$ 8,33 ✓</div>
+    </div>
+    <div class="kpi-card warn">
+      <div class="label">Taxa de Resposta</div>
+      <div class="value">74,6%</div>
+      <div class="sub">Média geral da pesquisa</div>
+    </div>
+    <div class="kpi-card warn">
+      <div class="label">Leads Alta Categoria</div>
+      <div class="value">12%</div>
+      <div class="sub">23% desqualificados</div>
+    </div>
+  </div>
+
+  <!-- Decision Summary -->
+  <div class="section-title">Decisão por criativo</div>
+  <div class="decision-grid">
+    <div class="decision-card escalar">
+      <div class="dec-header">
+        <span class="dec-icon">🚀</span>
+        <span class="dec-title">ESCALAR</span>
+      </div>
+      <div class="dec-count">5</div>
+      <div class="dec-sub">criativos com CPL dentro da meta + qualidade validada</div>
+    </div>
+    <div class="decision-card manter">
+      <div class="dec-header">
+        <span class="dec-icon">⏸️</span>
+        <span class="dec-title">MANTER</span>
+      </div>
+      <div class="dec-count">9</div>
+      <div class="dec-sub">criativos com indicadores razoáveis — monitorar</div>
+    </div>
+    <div class="decision-card pausar">
+      <div class="dec-header">
+        <span class="dec-icon">🔴</span>
+        <span class="dec-title">PAUSAR</span>
+      </div>
+      <div class="dec-count">19</div>
+      <div class="dec-sub">criativos com CPL alto e/ou qualidade ruim</div>
+    </div>
+  </div>
+
+  <!-- Top 5 to scale highlight -->
+  <div class="highlight-box">
+    <h3>🚀 Os 5 criativos para escalar agora</h3>
+    <div class="highlight-items">
+      <div class="highlight-item">
+        <div class="hi-rank">#1 MELHOR CPL</div>
+        <div class="hi-name">PRESTA ATENÇÃO (ADS010)</div>
+        <div class="hi-metrics">
+          <div class="hi-metric"><span>CPL</span><strong>R$ 2,39</strong></div>
+          <div class="hi-metric"><span>Leads</span><strong>1.727</strong></div>
+          <div class="hi-metric"><span>Alta</span><strong>12%</strong></div>
+          <div class="hi-metric"><span>Desq</span><strong>22%</strong></div>
+        </div>
+      </div>
+      <div class="highlight-item">
+        <div class="hi-rank">#2 VOLUME + QUALIDADE</div>
+        <div class="hi-name">ISSO DEVERIA CUSTAR CARO (ADS081)</div>
+        <div class="hi-metrics">
+          <div class="hi-metric"><span>CPL</span><strong>R$ 5,01</strong></div>
+          <div class="hi-metric"><span>Leads</span><strong>3.088</strong></div>
+          <div class="hi-metric"><span>Alta</span><strong>20%</strong></div>
+          <div class="hi-metric"><span>Desq</span><strong>14%</strong></div>
+        </div>
+      </div>
+      <div class="highlight-item">
+        <div class="hi-rank">#3 CPL EXCELENTE</div>
+        <div class="hi-name">TRÊS EMOÇÕES (ADS002)</div>
+        <div class="hi-metrics">
+          <div class="hi-metric"><span>CPL</span><strong>R$ 3,90</strong></div>
+          <div class="hi-metric"><span>Leads</span><strong>1.045</strong></div>
+          <div class="hi-metric"><span>Alta</span><strong>10%</strong></div>
+          <div class="hi-metric"><span>Desq</span><strong>24%</strong></div>
+        </div>
+      </div>
+      <div class="highlight-item">
+        <div class="hi-rank">#4 MELHOR QUALIDADE</div>
+        <div class="hi-name">MATERIALIZAR O TEU SONHO (ADS016)</div>
+        <div class="hi-metrics">
+          <div class="hi-metric"><span>CPL</span><strong>R$ 6,42</strong></div>
+          <div class="hi-metric"><span>Leads</span><strong>593</strong></div>
+          <div class="hi-metric"><span>Alta</span><strong>23%</strong></div>
+          <div class="hi-metric"><span>Desq</span><strong>8%</strong></div>
+        </div>
+      </div>
+      <div class="highlight-item" style="border-color:#b7791f;background:#2d2006;">
+        <div class="hi-rank">#5 ⭐ INCLUIR NO QUENTE</div>
+        <div class="hi-name">SUA ALMA RECONHECE (ADS086)</div>
+        <div class="hi-metrics">
+          <div class="hi-metric"><span>CPL</span><strong>R$ 5,14</strong></div>
+          <div class="hi-metric"><span>Leads</span><strong>257</strong></div>
+          <div class="hi-metric"><span>Alta</span><strong style="color:#f6ad55">27%</strong></div>
+          <div class="hi-metric"><span>Desq</span><strong style="color:#f6ad55">3%</strong></div>
+          <div class="hi-metric"><span>CPL Qualif.</span><strong style="color:#68d391">R$ 19,04 ✓</strong></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="section-title">CPL por criativo principal (R$)</div>
+      <canvas id="chartCPL"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="section-title">Qualidade dos leads (% Alta vs % Desqualificados)</div>
+      <canvas id="chartQuality"></canvas>
+    </div>
+    <div class="chart-card full">
+      <div class="section-title">Mapa de decisão — CPL × % Alta Categoria (tamanho = volume de leads)</div>
+      <canvas id="chartScatter" class="scatter"></canvas>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-card">
+    <div class="table-header">
+      <div class="section-title" style="margin:0;border:none;padding:0">Todos os criativos com volume ≥ 100 leads</div>
+      <div class="filter-btns">
+        <button class="filter-btn active-all" onclick="filterTable('all')">Todos</button>
+        <button class="filter-btn" onclick="filterTable('ESCALAR')">🚀 Escalar</button>
+        <button class="filter-btn" onclick="filterTable('MANTER')">⏸️ Manter</button>
+        <button class="filter-btn" onclick="filterTable('PAUSAR')">🔴 Pausar</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto;">
+    <table id="mainTable">
+      <thead>
+        <tr>
+          <th>Criativo</th>
+          <th>Leads</th>
+          <th>CPL</th>
+          <th>TX Resp</th>
+          <th>% Alta</th>
+          <th>% Desq</th>
+          <th>CPL Qualif.</th>
+          <th>Decisão</th>
+          <th>Motivo</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  Dashboard gerado com base nos dados exportados da campanha HOLO 20 | Leads Frio | Meta CPL: R$ 8,33
+</div>
+
+<script>
+const META_CPL = 8.33;
+
+const creatives = [
+  // ESCALAR
+  { name: "ADS010 — PRESTA ATENÇÃO", leads: 1727, cpl: 2.39, txResp: 77.82, alta: 12, desq: 22, decisao: "ESCALAR", motivo: "CPL excelente + alto volume" },
+  { name: "ADS081 — ISSO DEVERIA CUSTAR CARO", leads: 3088, cpl: 5.01, txResp: 77.78, alta: 20, desq: 14, decisao: "ESCALAR", motivo: "Melhor combinação volume + qualidade" },
+  { name: "ADS002 — TRÊS EMOÇÕES", leads: 1045, cpl: 3.90, txResp: 76.84, alta: 10, desq: 24, decisao: "ESCALAR", motivo: "CPL muito bom + volume alto" },
+  { name: "ADS016 — MATERIALIZAR O TEU SONHO", leads: 593, cpl: 6.42, txResp: 74.03, alta: 23, desq: 8, decisao: "ESCALAR", motivo: "Melhor qualidade da campanha principal" },
+  { name: "ADS086 — SUA ALMA RECONHECE ⭐ Quente", leads: 257, cpl: 5.14, txResp: 59.92, alta: 27, desq: 3, decisao: "ESCALAR", motivo: "CPL qualif. R$19,04 ✓ | Incluir no Holo 20 Quente" },
+  // MANTER
+  { name: "ADS066 — IMG_8792", leads: 3531, cpl: 4.20, txResp: 75.76, alta: 9, desq: 18, decisao: "MANTER", motivo: "CPL ótimo, volume enorme, qualidade abaixo do ideal" },
+  { name: "ADS053 — ISSO MUDA SUA VIBRAÇÃO", leads: 946, cpl: 6.35, txResp: 72.94, alta: 15, desq: 19, decisao: "MANTER", motivo: "Equilíbrio bom em todos os indicadores" },
+  { name: "ADS057 — VOCÊ NUNCA MAIS SERÁ O MESMO", leads: 597, cpl: 6.33, txResp: 75.04, alta: 15, desq: 23, decisao: "MANTER", motivo: "Bom CPL, % desq no limite" },
+  { name: "ADS089 — VOCÊ ATRAI O QUE VIBRA!", leads: 542, cpl: 7.57, txResp: 72.69, alta: 15, desq: 20, decisao: "MANTER", motivo: "CPL próximo da meta, qualidade ok" },
+  { name: "ADS026 — É ISSO QUE EU ENSINO", leads: 525, cpl: 7.46, txResp: 74.29, alta: 18, desq: 20, decisao: "MANTER", motivo: "CPL quase no limite, qualidade boa" },
+  { name: "ADS092 — VOCÊ SE TORNOU INVISÍVEL", leads: 532, cpl: 7.02, txResp: 74.25, alta: 7, desq: 29, decisao: "PAUSAR", motivo: "Poucos qualificados (7%) e muitos desq. (29%)" },
+  { name: "ADS076 — ESSAS EMOÇÕES BLOQUEIAM", leads: 311, cpl: 6.88, txResp: 83.60, alta: 8, desq: 27, decisao: "PAUSAR", motivo: "Poucos qualificados (8%) e muitos desq. (27%)" },
+  { name: "ADS075 — DEUS CRIA. VOCÊ COCRIA.", leads: 294, cpl: 7.43, txResp: 63.61, alta: 13, desq: 15, decisao: "MANTER", motivo: "TX Resp no limite, qualidade ok" },
+  { name: "ADS008 — OLHA ESSE LUGAR", leads: 315, cpl: 9.31, txResp: 74.60, alta: 26, desq: 22, decisao: "MANTER", motivo: "CPL acima da meta, mas qualidade alta" },
+  { name: "ADS087 — SUA VIDA É REFLEXO", leads: 152, cpl: 9.17, txResp: 86.18, alta: 18, desq: 19, decisao: "MANTER", motivo: "CPL acima, qualidade boa — pode otimizar" },
+  { name: "ADS018 — VOCÊ TEM UM SONHO", leads: 273, cpl: 10.57, txResp: 77.29, alta: 18, desq: 22, decisao: "MANTER", motivo: "CPL alto, qualidade ok — monitorar" },
+  { name: "ADS048 — VOCÊ ESTÁ PRESO", leads: 129, cpl: 7.27, txResp: 81.40, alta: 11, desq: 28, decisao: "PAUSAR", motivo: "Poucos qualificados (11%) e muitos desq. (28%)" },
+  // PAUSAR
+  { name: "ADS070 — O OUTRO NÃO TEM PODER", leads: 1572, cpl: 5.21, txResp: 71.37, alta: 8, desq: 29, decisao: "PAUSAR", motivo: "Alto volume de leads ruins — 29% desq, só 8% alta" },
+  { name: "ADS027 — 3 EMOÇÕES QUE ANULAM", leads: 958, cpl: 4.01, txResp: 82.99, alta: 5, desq: 35, decisao: "PAUSAR", motivo: "CPL ótimo mas traz péssimos leads" },
+  { name: "ADS040 — POR QUE SUA VIDA FINANCEIRA", leads: 735, cpl: 5.18, txResp: 81.50, alta: 3, desq: 34, decisao: "PAUSAR", motivo: "Pior qualidade do conjunto" },
+  { name: "ADS030 — EU SÓ CHEGUEI AQUI DEPOIS", leads: 535, cpl: 8.52, txResp: 48.60, alta: 4, desq: 19, decisao: "PAUSAR", motivo: "TX Resposta muito baixa + CPL acima da meta" },
+  { name: "ADS041 — VOCÊ FOI ENGANADO", leads: 408, cpl: 10.84, txResp: 56.86, alta: 17, desq: 25, decisao: "PAUSAR", motivo: "TX Resposta baixa + CPL alto" },
+  { name: "ADS074 — POR QUE UNS PROSPERAM", leads: 245, cpl: 6.35, txResp: 75.51, alta: 2, desq: 38, decisao: "PAUSAR", motivo: "CPL barato mas péssima qualidade" },
+  { name: "ADS061 — IMG_8743", leads: 333, cpl: 6.61, txResp: 82.58, alta: 8, desq: 34, decisao: "PAUSAR", motivo: "34% desqualificados — muitos leads ruins" },
+  { name: "ADS043 — AS 3 EMOÇÕES QUE DESTROEM", leads: 239, cpl: 8.43, txResp: 83.26, alta: 8, desq: 31, decisao: "PAUSAR", motivo: "CPL acima + qualidade ruim" },
+  { name: "ADS079 — IMG_8887", leads: 245, cpl: 6.27, txResp: 50.61, alta: 17, desq: 33, decisao: "PAUSAR", motivo: "TX Resposta muito baixa — dados inconclusivos" },
+  { name: "ADS091 — VOCÊ NÃO ATRAI O QUE QUER", leads: 104, cpl: 6.66, txResp: 81.73, alta: 1, desq: 31, decisao: "PAUSAR", motivo: "Só 1% de alta qualidade — pior do conjunto" },
+  { name: "ADS062 — IMG_8745", leads: 130, cpl: 11.98, txResp: 52.31, alta: 13, desq: 33, decisao: "PAUSAR", motivo: "CPL alto + TX Resposta baixa" },
+  { name: "ADS045 — EXISTEM 2 TIPOS DE VIDA", leads: 188, cpl: 9.65, txResp: 53.72, alta: 9, desq: 25, decisao: "PAUSAR", motivo: "TX Resposta baixa + CPL alto" },
+  { name: "ADS014 — PERGUNTA E MAIS FAZEM", leads: 276, cpl: 8.05, txResp: 77.90, alta: 7, desq: 27, decisao: "PAUSAR", motivo: "CPL ok mas qualidade ruim" },
+  { name: "ADS005 — NÃO DEIXAR PARIS", leads: 193, cpl: 9.46, txResp: 80.31, alta: 12, desq: 26, decisao: "PAUSAR", motivo: "CPL acima + qualidade baixa" },
+  { name: "ADS006 — APRENDER A MATERIALIZAR", leads: 106, cpl: 11.21, txResp: 56.60, alta: 11, desq: 11, decisao: "PAUSAR", motivo: "TX Resposta baixa + CPL alto" },
+  { name: "ADS085 — SENTE-SE NA POLTRONA", leads: 79, cpl: 14.40, txResp: 77.22, alta: 20, desq: 26, decisao: "PAUSAR", motivo: "CPL muito alto — R$14,40" },
+];
+
+const META_CPL_QUALIF = 20.00;
+function cplClass(cpl, qualif = false) {
+  const meta = qualif ? META_CPL_QUALIF : META_CPL;
+  if (cpl <= meta * 0.7) return 'cpl-good';
+  if (cpl <= meta) return 'cpl-warn';
+  return 'cpl-bad';
+}
+function qualClass(val, type) {
+  if (type === 'alta') return val >= 20 ? 'quality-high' : val >= 10 ? 'quality-mid' : 'quality-low';
+  return val <= 15 ? 'quality-high' : val <= 25 ? 'quality-mid' : 'quality-low';
+}
+function badgeHTML(d) {
+  const cls = d === 'ESCALAR' ? 'badge-escalar' : d === 'MANTER' ? 'badge-manter' : d === 'PAUSAR' ? 'badge-pausar' : 'badge-inconclusivo';
+  const icon = d === 'ESCALAR' ? '🚀' : d === 'MANTER' ? '⏸️' : d === 'PAUSAR' ? '🔴' : '⚪';
+  return `<span class="badge ${cls}">${icon} ${d}</span>`;
+}
+function barHTML(val, color) {
+  return `<div class="bar-inline"><div class="bar-bg"><div class="bar-fill" style="width:${Math.min(val,100)}%;background:${color}"></div></div><span>${val}%</span></div>`;
+}
+function txRespStyle(val) {
+  if (val < 65) return `<span class="tag-alerta">⚠️ ${val.toFixed(1)}%</span>`;
+  return `${val.toFixed(1)}%`;
+}
+
+function renderTable(filter) {
+  const tbody = document.getElementById('tableBody');
+  const data = filter === 'all' ? creatives : creatives.filter(c => c.decisao === filter);
+  tbody.innerHTML = data.map(c => {
+    const cplQ = c.alta > 0 ? (c.cpl / (c.alta / 100)).toFixed(2) : '—';
+    return `<tr data-decisao="${c.decisao}">
+      <td class="criativo-name" title="${c.name}">${c.name}</td>
+      <td>${c.leads.toLocaleString('pt-BR')}</td>
+      <td class="${cplClass(c.cpl)}">R$ ${c.cpl.toFixed(2).replace('.',',')}</td>
+      <td>${txRespStyle(c.txResp)}</td>
+      <td>${barHTML(c.alta, c.alta >= 20 ? '#68d391' : c.alta >= 10 ? '#f6ad55' : '#fc8181')}</td>
+      <td>${barHTML(c.desq, c.desq <= 15 ? '#68d391' : c.desq <= 25 ? '#f6ad55' : '#fc8181')}</td>
+      <td class="${cplClass(parseFloat(cplQ), true)}">R$ ${typeof cplQ === 'string' ? cplQ : parseFloat(cplQ).toFixed(2).replace('.',',')} </td>
+      <td>${badgeHTML(c.decisao)}</td>
+      <td class="motivo">${c.motivo}</td>
+    </tr>`;
+  }).join('');
+}
+
+function filterTable(filter) {
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.className = 'filter-btn';
+  });
+  event.target.className = `filter-btn active-${filter}`;
+  renderTable(filter);
+}
+
+renderTable('all');
+
+// Chart 1: CPL bar chart (top escaláveis + top pausáveis)
+const chartCPLCtx = document.getElementById('chartCPL').getContext('2d');
+const topCreatives = [...creatives].sort((a,b) => a.cpl - b.cpl).slice(0, 12);
+new Chart(chartCPLCtx, {
+  type: 'bar',
+  data: {
+    labels: topCreatives.map(c => c.name.split(' — ')[0]),
+    datasets: [{
+      label: 'CPL (R$)',
+      data: topCreatives.map(c => c.cpl),
+      backgroundColor: topCreatives.map(c =>
+        c.cpl <= META_CPL * 0.7 ? '#276749' : c.cpl <= META_CPL ? '#744210' : '#742a2a'
+      ),
+      borderRadius: 4,
+    }, {
+      label: 'Meta (R$ 8,33)',
+      data: topCreatives.map(() => META_CPL),
+      type: 'line',
+      borderColor: '#fc8181',
+      borderDash: [5,5],
+      borderWidth: 2,
+      pointRadius: 0,
+      fill: false,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { labels: { color: '#a0aec0', font: { size: 11 } } },
+      tooltip: {
+        callbacks: {
+          label: ctx => `R$ ${ctx.raw.toFixed(2).replace('.', ',')}`
+        }
+      }
+    },
+    scales: {
+      x: { ticks: { color: '#718096', font: { size: 10 } }, grid: { color: '#1e2433' } },
+      y: { ticks: { color: '#718096', callback: v => 'R$ ' + v }, grid: { color: '#1e2433' } }
+    }
+  }
+});
+
+// Chart 2: Quality stacked bar (top creatives by leads)
+const chartQCtx = document.getElementById('chartQuality').getContext('2d');
+const topByLeads = creatives.filter(c => c.leads >= 200).sort((a,b) => b.leads - a.leads).slice(0, 10);
+new Chart(chartQCtx, {
+  type: 'bar',
+  data: {
+    labels: topByLeads.map(c => c.name.split(' — ')[0]),
+    datasets: [
+      {
+        label: '% Alta',
+        data: topByLeads.map(c => c.alta),
+        backgroundColor: '#276749',
+        borderRadius: 2,
+      },
+      {
+        label: '% Desqualificados',
+        data: topByLeads.map(c => c.desq),
+        backgroundColor: '#742a2a',
+        borderRadius: 2,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { labels: { color: '#a0aec0', font: { size: 11 } } },
+      tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw}%` } }
+    },
+    scales: {
+      x: { ticks: { color: '#718096', font: { size: 10 } }, grid: { color: '#1e2433' }, stacked: false },
+      y: { ticks: { color: '#718096', callback: v => v + '%' }, grid: { color: '#1e2433' } }
+    }
+  }
+});
+
+// Chart 3: Scatter — CPL x % Alta
+const chartScatterCtx = document.getElementById('chartScatter').getContext('2d');
+const colorMap = { ESCALAR: '#68d391', MANTER: '#f6ad55', PAUSAR: '#fc8181', INCONCLUSIVO: '#718096' };
+const datasets = ['ESCALAR', 'MANTER', 'PAUSAR'].map(dec => ({
+  label: dec,
+  data: creatives.filter(c => c.decisao === dec && c.leads >= 100).map(c => ({
+    x: c.cpl,
+    y: c.alta,
+    r: Math.sqrt(c.leads) / 4,
+    name: c.name,
+    leads: c.leads,
+    desq: c.desq
+  })),
+  backgroundColor: colorMap[dec] + '99',
+  borderColor: colorMap[dec],
+  borderWidth: 1,
+}));
+
+new Chart(chartScatterCtx, {
+  type: 'bubble',
+  data: { datasets },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { labels: { color: '#a0aec0', font: { size: 11 } } },
+      tooltip: {
+        callbacks: {
+          label: ctx => {
+            const d = ctx.raw;
+            return [
+              d.name,
+              `CPL: R$ ${d.x.toFixed(2).replace('.', ',')}`,
+              `Alta: ${d.y}% | Desq: ${d.desq}%`,
+              `Leads: ${d.leads.toLocaleString('pt-BR')}`
+            ];
+          }
+        }
+      },
+      annotation: {}
+    },
+    scales: {
+      x: {
+        title: { display: true, text: 'CPL (R$)', color: '#718096' },
+        ticks: { color: '#718096', callback: v => 'R$ ' + v },
+        grid: { color: '#1e2433' }
+      },
+      y: {
+        title: { display: true, text: '% Alta Categoria', color: '#718096' },
+        ticks: { color: '#718096', callback: v => v + '%' },
+        grid: { color: '#1e2433' }
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
